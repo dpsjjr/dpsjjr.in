@@ -1,50 +1,102 @@
-# Local mirror of https://www.dpsjjr.in/
+# Dhilson Public School, Jhajjar — website
 
-A fully self-contained, **offline** copy of the Dhilson Public School (Jhajjar)
-website. Every link, image, font and stylesheet resolves locally — opening it
-makes **zero network requests**.
+The website for [dpsjjr.in](https://www.dpsjjr.in), rebuilt as a fast, modern,
+static-first single-page site with **[Astro](https://astro.build) + [Tailwind
+CSS](https://tailwindcss.com)**, deployed on **Cloudflare Workers**. The contact
+form is handled by a Worker that emails the school.
 
-## Run it
+It replaces the previous Wix/Thunderbolt site (a faithful offline mirror of which
+is kept under [`legacy/`](./legacy) for reference). Same look, ~1/10th the weight,
+hand-maintainable.
 
-Either open the page directly:
-
-```
-xdg-open site/index.html      # or just double-click it
-```
-
-…or serve it over HTTP (recommended — behaves exactly like a real site):
+## Project layout
 
 ```
-./serve.sh                    # then visit http://localhost:8000/
-./serve.sh 9000               # custom port
+src/
+  data/site.ts          # ALL content (copy, contact, nav) — edit here
+  assets/               # source photos + logo (served as-is)
+  styles/global.css     # Tailwind theme tokens (palette/fonts) + base styles
+  layouts/Base.astro    # <head>: SEO, OG/Twitter, JSON-LD, fonts
+  components/           # Header, Hero, About, Contact, MapSection, Footer
+  pages/
+    index.astro         # the page
+    api/contact.ts       # POST handler → Turnstile + Resend email (Worker)
+public/                 # favicon, og-image, robots.txt, self-hosted display font
+astro.config.mjs        # Astro + Cloudflare adapter + Tailwind + sitemap
+wrangler.jsonc          # Cloudflare Workers config (static assets + routes)
+legacy/                 # the old Wix-mirror (reference only)
 ```
 
-## What's inside
+## Local development
 
-```
-site/
-  index.html                  # the page (server-rendered HTML + inlined CSS)
-  assets/                     # localized fonts, images and stylesheets
-build_mirror.py               # the script that produced site/ (re-run to refresh)
+```bash
+npm install
+npm run dev        # http://localhost:4321  (live reload)
 ```
 
-## How it was built
+To exercise the contact form locally, copy the example secrets:
 
-The source is a single-page, server-side-rendered site with its CSS inlined
-into the HTML, so `build_mirror.py`:
-
-1. downloads the page and every referenced asset (fonts, images, CSS `url()`s);
-2. rewrites all references to local relative paths;
-3. bakes full-resolution photos into the `<wow-image>` placeholders (the live
-   site swaps these in via JavaScript);
-4. converts the JavaScript-driven menu into native `#anchor` links;
-5. strips the client-side runtime `<script>`s, leaving a static page that
-   renders identically **without** any external calls;
-6. de-brands the output — every vendor token (in class names, CSS custom
-   properties, asset hostnames and filenames) is renamed to `dps`.
-
-To rebuild from the live site:
-
+```bash
+cp .dev.vars.example .dev.vars   # contains Cloudflare Turnstile test keys
+npm run build && npm run preview # runs the real Worker via `wrangler dev` (:8787)
 ```
-python3 build_mirror.py
+
+The included Turnstile keys are Cloudflare's public **test** keys (always pass).
+Without a `RESEND_API_KEY` the form validates + passes the captcha, then reports
+"Email is not configured yet" — wire up Resend (below) to actually send.
+
+## Editing content
+
+Everything lives in [`src/data/site.ts`](./src/data/site.ts) — headings, body
+copy, address, email, phone, nav and the contact-form field list. No HTML edits
+needed for routine copy changes.
+
+## Contact form — one-time setup
+
+The form posts to the Worker (`/api/contact`), which verifies a Cloudflare
+Turnstile token (spam protection) and sends the message via Resend.
+
+1. **Resend** — create an account at [resend.com](https://resend.com), then
+   **verify the `dpsjjr.in` domain** (add the SPF/DKIM DNS records it gives you;
+   the domain is already on Cloudflare). Create an API key.
+2. **Turnstile** — in the Cloudflare dashboard create a Turnstile widget for
+   `dpsjjr.in`; note the **site key** (public) and **secret key**.
+3. **Set the secrets** (persist across deploys):
+   ```bash
+   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put TURNSTILE_SECRET_KEY
+   npx wrangler secret put MAIL_FROM          # e.g. "Dhilson Public School <noreply@dpsjjr.in>"
+   ```
+4. **Public site key** — set `PUBLIC_TURNSTILE_SITE_KEY` (build-time env var) to
+   your real Turnstile site key in CI / your deploy environment.
+
+Mail is sent **to** `admissions@dpsjjr.in` with the submitter's address as
+`reply-to`. Until the Resend domain is verified you can test by leaving
+`MAIL_FROM` unset (falls back to Resend's onboarding sender).
+
+## Deploy
+
+Manual:
+
+```bash
+npm run deploy        # astro build && wrangler deploy  (needs `wrangler login`)
 ```
+
+Automatic (recommended): pushing to `main` runs
+[`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml), which builds and
+deploys. Add these GitHub **repo secrets**: `CLOUDFLARE_API_TOKEN`,
+`CLOUDFLARE_ACCOUNT_ID`.
+
+The custom domains `dpsjjr.in` and `www.dpsjjr.in` are bound via the `routes` in
+`wrangler.jsonc` (DNS + TLS auto-provisioned, since the zone is on Cloudflare).
+For a first throwaway preview, comment those out to get a `*.workers.dev` URL.
+
+## Notes
+
+- **Images** are served as-is (already CDN-optimized JPEGs). To get edge AVIF/WebP
+  + responsive resizing, enable **Image Transformations** for the zone and switch
+  `imageService` to `'cloudflare'` in `astro.config.mjs` (see the comment there).
+- **Fonts**: Raleway + Open Sans are self-hosted via Fontsource (Latin subset);
+  the display face uses the system *Comic Sans MS* with a self-hosted fallback in
+  `public/fonts/`.
+- The `legacy/` mirror can be deleted once the rebuild is confirmed faithful.

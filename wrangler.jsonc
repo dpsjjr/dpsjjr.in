@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dpsjjr-in",
+  "main": "./dist/_worker.js/index.js",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Static pages are served from ./dist by Workers Static Assets; the Astro
+  // Cloudflare adapter writes an .assetsignore so _worker.js / _routes.json are
+  // not exposed. The Worker (contact endpoint) handles everything else.
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist"
+  },
+
+  "observability": { "enabled": true },
+
+  // Bind the production domains. DNS is already managed by Cloudflare, so these
+  // custom_domain routes provision the records + TLS automatically on deploy.
+  // For a first throwaway preview, deploy without these (they can be commented
+  // out) to get a *.workers.dev URL.
+  "routes": [
+    { "pattern": "dpsjjr.in", "custom_domain": true },
+    { "pattern": "www.dpsjjr.in", "custom_domain": true }
+  ]
+
+  // Secrets (set with `wrangler secret put <NAME>` — never commit):
+  //   RESEND_API_KEY        — Resend API key for sending the contact email
+  //   TURNSTILE_SECRET_KEY  — Cloudflare Turnstile secret (spam protection)
+}
