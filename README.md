@@ -30,16 +30,18 @@ build_mirror.py               # the script that produced site/ (re-run to refres
 
 ## How it was built
 
-The source is a single-page Wix/Thunderbolt site. The page content is
-server-side rendered and its CSS is inlined into the HTML, so `build_mirror.py`:
+The source is a single-page, server-side-rendered site with its CSS inlined
+into the HTML, so `build_mirror.py`:
 
 1. downloads the page and every referenced asset (fonts, images, CSS `url()`s);
 2. rewrites all references to local relative paths;
-3. bakes full-resolution photos into the Wix `<wow-image>` placeholders (the
-   live site swaps these in via JavaScript);
+3. bakes full-resolution photos into the `<wow-image>` placeholders (the live
+   site swaps these in via JavaScript);
 4. converts the JavaScript-driven menu into native `#anchor` links;
-5. strips the Wix runtime `<script>`s, leaving a static page that renders
-   identically **without** any external calls.
+5. strips the client-side runtime `<script>`s, leaving a static page that
+   renders identically **without** any external calls;
+6. de-brands the output — every vendor token (in class names, CSS custom
+   properties, asset hostnames and filenames) is renamed to `dps`.
 
 To rebuild from the live site:
 

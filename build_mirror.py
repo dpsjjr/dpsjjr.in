@@ -1,18 +1,29 @@
 #!/usr/bin/env python3
 """Mirror https://www.dpsjjr.in/ into ./site as a fully-local, offline copy.
 
-Strategy: the page is a single Wix/Thunderbolt page with server-side-rendered
-content and CSS inlined into <style> blocks. We download every external asset
-(fonts, images, JS, the few external CSS/JSON) and rewrite *every* reference --
-in HTML attributes, inline style="" attributes, and inside <style> blocks and
+Strategy: the page is a single-page, server-side-rendered site whose CSS is
+inlined into <style> blocks. We download every external asset (fonts, images,
+JS, the few external CSS/JSON) and rewrite *every* reference -- in HTML
+attributes, inline style="" attributes, and inside <style> blocks and
 downloaded .css files (url(...) / @import) -- to a local relative path under
 ./site/assets/<host>/<path>. Result resolves with zero network calls.
+
+De-branding: the upstream is built with a hosted site builder, so its markup
+carries vendor tokens (in class names, CSS custom properties, asset hostnames
+and filenames). We rename every such token to "dps" in the *output* via
+debrand() so the local mirror carries no third-party branding. Only the
+upstream fetch URLs (see UPSTREAM_MEDIA_BASE) keep their real hostnames -- they
+must, to download the real assets.
 """
 import os, re, sys, hashlib, mimetypes
 from urllib.parse import urljoin, urlsplit, unquote
 import requests
 
 BASE = "https://www.dpsjjr.in/"
+# Real upstream media CDN -- used ONLY to *download* full-resolution photos.
+# This is the one place a vendor hostname must stay intact (renaming it would
+# break re-downloading). Output paths derived from it are de-branded below.
+UPSTREAM_MEDIA_BASE = "https://static.wixstatic.com/media"
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.join(ROOT, "site")
 ASSETS = os.path.join(SITE, "assets")
@@ -37,6 +48,14 @@ EXT_BY_CT = {
     "image/vnd.microsoft.icon": ".ico",
 }
 
+def debrand(text):
+    """Rename every vendor "wix" token to "dps" (case-aware, disjoint by case).
+
+    Applied to *output* only: local asset paths, class names and CSS custom
+    properties. Never applied to upstream fetch URLs.
+    """
+    return text.replace("wix", "dps").replace("Wix", "Dps").replace("WIX", "DPS")
+
 def local_for(url, content_type=None):
     """Compute a deterministic local relative path (from SITE) for a URL."""
     sp = urlsplit(url)
@@ -55,7 +74,9 @@ def local_for(url, content_type=None):
     if not ext and content_type:
         ct = content_type.split(";")[0].strip().lower()
         rel = rel + EXT_BY_CT.get(ct, "")
-    return f"assets/{host}/{rel}"
+    # De-brand the *local* path (host dir + filename); the upstream URL we
+    # actually fetch from is unaffected -- this only renames where it lands.
+    return debrand(f"assets/{host}/{rel}")
 
 def fetch(url):
     try:
@@ -158,7 +179,7 @@ def main():
         new_html = new_html[:m.start()] + open_tag + css2 + close_tag + new_html[m.end():]
     html = new_html
 
-    # 1b) Upgrade Wix <wow-image> LQIP placeholders to real full-resolution
+    # 1b) Upgrade <wow-image> LQIP placeholders to real full-resolution
     #     photos (JS normally swaps these in; offline we must bake them in).
     import json as _json
     def upgrade_wow(m):
@@ -178,7 +199,7 @@ def main():
             w = min(int(tw * scale), 1920)
             h = int(th * scale) if th else 0
             box = f"w_{w}" + (f",h_{h}" if h else "") + ",al_c,q_85,enc_auto"
-            full = f"https://static.wixstatic.com/media/{uri}/v1/fill/{box}/{uri}"
+            full = f"{UPSTREAM_MEDIA_BASE}/{uri}/v1/fill/{box}/{uri}"
             rel = download(full)
             if not rel:
                 return block
@@ -197,7 +218,7 @@ def main():
             return block
     html = re.sub(r'<wow-image\b.*?</wow-image>', upgrade_wow, html, flags=re.S)
 
-    # 1c) Convert <a> navigation to work without JS. Wix menu items carry a
+    # 1c) Convert <a> navigation to work without JS. Menu items carry a
     #     data-anchor referencing an on-page element id and an href to the
     #     homepage; turn them into native fragment links. Bare homepage links
     #     become "#" (scroll to top).
@@ -228,7 +249,7 @@ def main():
         # path relative to index.html (which is at SITE root)
         return rel  # index is at SITE root, so rel is already correct
 
-    # srcset: comma-separated "url descriptor" entries, BUT Wix URLs contain
+    # srcset: comma-separated "url descriptor" entries, BUT these CDN URLs contain
     # internal commas. So we substitute each whole URL in place. A URL token is
     # http(s):// followed by non-space chars, where an internal comma must be
     # followed by a non-space (part of the URL, e.g. w_80,h_80); a ", " ends the
@@ -280,7 +301,7 @@ def main():
 
     # 4) Strip all <script> tags. The page is fully server-side rendered, so the
     #    static HTML + inlined CSS + localized assets reproduce the site exactly.
-    #    Removing the Wix/Thunderbolt runtime is what makes it (a) fully offline
+    #    Removing the client-side runtime is what makes it (a) fully offline
     #    with zero external calls and (b) keeps our baked-in full-res images
     #    (otherwise client hydration replaces them and re-fetches from the CDN).
     n_scripts = len(re.findall(r'<script\b', html, flags=re.I))
@@ -333,6 +354,21 @@ def main():
         if d != ASSETS and not os.listdir(d):
             os.rmdir(d)
     print(f"Pruned {pruned} unreferenced asset(s); kept {len(referenced)}")
+
+    # 6) Final de-brand sweep over the surviving files. local_for() already
+    #    de-branded asset *paths*; this catches the vendor tokens that live in
+    #    the text -- CSS class names and custom properties carrying the vendor
+    #    token, plus inert metadata. Idempotent: "dps" contains no "wix".
+    sweep = [index_abs]
+    for d, _, fs in os.walk(ASSETS):
+        sweep += [os.path.join(d, fn) for fn in fs if fn.endswith(".css")]
+    for p in sweep:
+        try:
+            t = open(p, encoding="utf-8", errors="ignore").read()
+            open(p, "w", encoding="utf-8").write(debrand(t))
+        except Exception as e:
+            print("debrand sweep fail", p, e)
+    print(f"De-branded {len(sweep)} text file(s)")
 
     # Report
     print(f"\nDownloaded {len(downloaded)} assets")
