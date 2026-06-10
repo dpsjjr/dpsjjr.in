@@ -1,0 +1,46 @@
+---
+import { site } from '../data/site';
+const year = new Date().getFullYear();
+---
+
+<footer class="bg-brand-deep text-white">
+  <div class="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3">
+    <div>
+      <p class="font-display text-xl">{site.fullName}</p>
+      <p class="mt-2 text-sm text-brand-pale capitalize">{site.motto}</p>
+    </div>
+    <div class="text-sm">
+      <p class="font-semibold uppercase tracking-wider text-brand-pale">Contact</p>
+      <p class="mt-2">{site.contact.address}</p>
+      <p class="mt-2">
+        <a class="underline decoration-white/40 underline-offset-4 hover:decoration-white" href={`mailto:${site.contact.email}`}>
+          {site.contact.email}
+        </a>
+      </p>
+      <p>
+        <a class="underline decoration-white/40 underline-offset-4 hover:decoration-white" href={`tel:+91${site.contact.phone}`}>
+          {site.contact.phone}
+        </a>
+      </p>
+    </div>
+    <nav aria-label="Footer" class="text-sm">
+      <p class="font-semibold uppercase tracking-wider text-brand-pale">Explore</p>
+      <ul class="mt-2 space-y-1">
+        {
+          site.nav.map((item) => (
+            <li>
+              <a class="hover:text-brand-pale" href={item.href}>
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+  <div class="border-t border-white/15">
+    <p class="mx-auto max-w-6xl px-4 py-5 text-center text-xs text-brand-pale sm:px-6">
+      © {year} {site.fullName}. Founded {site.founded}. All rights reserved.
+    </p>
+  </div>
+</footer>

@@ -1,0 +1,160 @@
+---
+import { Image } from 'astro:assets';
+import { site, formFields } from '../data/site';
+import contactPhoto from '../assets/photos/contact-raising-hands.jpg';
+
+// Public Turnstile site key (safe to expose). Falls back to Cloudflare's
+// "always passes" test key for local dev — replace via PUBLIC_TURNSTILE_SITE_KEY.
+const turnstileSiteKey =
+  import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA';
+---
+
+<section id="contact" class="relative isolate overflow-hidden py-20 sm:py-28">
+  <!-- Background photo -->
+  <Image
+    src={contactPhoto}
+    alt="Students raising their hands in class"
+    loading="lazy"
+    class="absolute inset-0 -z-10 h-full w-full object-cover"
+  />
+  <div
+    class="absolute inset-0 -z-10 bg-gradient-to-br from-brand-deep/85 to-brand-dark/80"
+    aria-hidden="true"
+  >
+  </div>
+
+  <div class="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16">
+    <!-- Intro + contact details -->
+    <div class="text-white">
+      <h2 class="max-w-md text-2xl font-semibold leading-snug sm:text-3xl">
+        {site.contactSection.heading}
+      </h2>
+      <dl class="mt-10 space-y-5 text-base sm:text-lg">
+        <div>
+          <dt class="text-sm font-semibold uppercase tracking-wider text-brand-pale">Address</dt>
+          <dd class="mt-1">{site.contact.address}</dd>
+        </div>
+        <div>
+          <dt class="text-sm font-semibold uppercase tracking-wider text-brand-pale">Email</dt>
+          <dd class="mt-1">
+            <a class="underline decoration-white/40 underline-offset-4 hover:decoration-white" href={`mailto:${site.contact.email}`}>
+              {site.contact.email}
+            </a>
+          </dd>
+        </div>
+        <div>
+          <dt class="text-sm font-semibold uppercase tracking-wider text-brand-pale">Phone</dt>
+          <dd class="mt-1">
+            <a class="underline decoration-white/40 underline-offset-4 hover:decoration-white" href={`tel:+91${site.contact.phone}`}>
+              {site.contact.phone}
+            </a>
+          </dd>
+        </div>
+      </dl>
+    </div>
+
+    <!-- Form card -->
+    <div class="rounded-2xl bg-white p-6 shadow-xl sm:p-8">
+      <form id="contact-form" method="POST" action="/api/contact" class="space-y-4 font-body" novalidate>
+        {
+          formFields.map((field) =>
+            field.type === 'textarea' ? (
+              <div>
+                <label for={field.name} class="block text-sm font-semibold text-ink">
+                  {field.label}
+                  {field.required && <span class="text-red-600"> *</span>}
+                </label>
+                <textarea
+                  id={field.name}
+                  name={field.name}
+                  rows="4"
+                  required={field.required}
+                  maxlength={field.maxLength}
+                  placeholder="Type your message here..."
+                  class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-ink outline-none focus:border-brand-dark focus:ring-2 focus:ring-brand/40"
+                />
+              </div>
+            ) : (
+              <div>
+                <label for={field.name} class="block text-sm font-semibold text-ink">
+                  {field.label}
+                  {field.required && <span class="text-red-600"> *</span>}
+                </label>
+                <input
+                  id={field.name}
+                  name={field.name}
+                  type={field.type}
+                  required={field.required}
+                  maxlength={field.maxLength}
+                  autocomplete={field.autocomplete}
+                  class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-ink outline-none focus:border-brand-dark focus:ring-2 focus:ring-brand/40"
+                />
+              </div>
+            ),
+          )
+        }
+
+        <!-- Cloudflare Turnstile (spam protection) -->
+        <div class="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light"></div>
+
+        <button
+          type="submit"
+          id="contact-submit"
+          class="w-full rounded-full bg-brand-deep px-6 py-3 font-semibold text-white shadow transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Submit
+        </button>
+
+        <p id="form-status" role="status" aria-live="polite" class="min-h-[1.25rem] text-sm"></p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- Turnstile widget script -->
+<script is:inline async defer src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
+
+<script>
+  import { site } from '../data/site';
+
+  const form = document.getElementById('contact-form') as HTMLFormElement | null;
+  const status = document.getElementById('form-status');
+  const submit = document.getElementById('contact-submit') as HTMLButtonElement | null;
+
+  if (form && status && submit) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Native required-field check (form uses novalidate so we trigger it here).
+      if (!form.reportValidity()) return;
+
+      submit.disabled = true;
+      status.className = 'min-h-[1.25rem] text-sm text-ink';
+      status.textContent = 'Sending…';
+
+      try {
+        const res = await fetch('/api/contact', {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: new FormData(form),
+        });
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+
+        if (res.ok) {
+          form.reset();
+          // @ts-expect-error - turnstile global
+          window.turnstile?.reset();
+          status.className = 'min-h-[1.25rem] text-sm font-semibold text-brand-deep';
+          status.textContent = site.contactSection.successMessage;
+        } else {
+          throw new Error(data.error || 'Something went wrong. Please try again.');
+        }
+      } catch (err) {
+        status.className = 'min-h-[1.25rem] text-sm font-semibold text-red-600';
+        status.textContent = err instanceof Error ? err.message : 'Something went wrong.';
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+</script>

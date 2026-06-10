@@ -1,0 +1,82 @@
+---
+import { site } from '../data/site';
+import '../styles/global.css';
+
+// Self-hosted fonts (bundled by Astro/Fontsource). Latin subsets only — the
+// site copy is English, so we skip the Cyrillic/Greek/Hebrew/etc. subsets.
+import '@fontsource/raleway/latin-400.css';
+import '@fontsource/raleway/latin-600.css';
+import '@fontsource/raleway/latin-700.css';
+import '@fontsource/open-sans/latin-400.css';
+import '@fontsource/open-sans/latin-600.css';
+
+const canonical = new URL(Astro.url.pathname, site.url).href;
+const ogImage = new URL('/og-image.jpg', site.url).href;
+
+// JSON-LD structured data — a search-engine upgrade over the original.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'EducationalOrganization',
+  name: site.name,
+  alternateName: site.fullName,
+  url: site.url,
+  logo: new URL('/favicon.jpg', site.url).href,
+  image: ogImage,
+  slogan: site.tagline,
+  foundingDate: String(site.founded),
+  email: site.contact.email,
+  telephone: `+91-${site.contact.phone}`,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: site.contact.streetAddress,
+    addressLocality: site.contact.addressLocality,
+    addressRegion: site.contact.addressRegion,
+    postalCode: site.contact.postalCode,
+    addressCountry: site.contact.addressCountry,
+  },
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+
+    <title>{site.seo.title}</title>
+    <meta name="description" content={site.seo.description} />
+    <meta name="keywords" content={site.seo.keywords} />
+    <link rel="canonical" href={canonical} />
+    <meta name="google-site-verification" content={site.seo.googleSiteVerification} />
+    <meta name="theme-color" content="#50daea" />
+
+    <link rel="icon" type="image/jpeg" href="/favicon.jpg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.fullName} />
+    <meta property="og:title" content={site.seo.title} />
+    <meta property="og:description" content={site.seo.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={site.seo.title} />
+    <meta name="twitter:description" content={site.seo.description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(jsonLd)} />
+  </head>
+  <body class="bg-white">
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-brand-deep focus:px-4 focus:py-2 focus:text-white"
+    >
+      Skip to content
+    </a>
+    <slot />
+  </body>
+</html>

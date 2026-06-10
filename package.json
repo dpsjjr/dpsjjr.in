@@ -1,0 +1,29 @@
+{
+  "name": "dpsjjr.in",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dhilson Public School, Jhajjar — website (Astro + Tailwind on Cloudflare Workers)",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "wrangler dev",
+    "deploy": "astro build && wrangler deploy",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^12.6.0",
+    "@astrojs/sitemap": "^3.6.0",
+    "@fontsource/open-sans": "^5.2.7",
+    "@fontsource/raleway": "^5.2.8",
+    "@tailwindcss/vite": "^4.1.13",
+    "astro": "^5.14.0",
+    "tailwindcss": "^4.1.13"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.9",
+    "@cloudflare/workers-types": "^4.20250109.0",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.42.0"
+  }
+}

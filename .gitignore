@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+.astro/
+
+# cloudflare / wrangler
+.wrangler/
+
+# env & secrets
+.dev.vars
+.env
+*.local
+
+# python (legacy mirror tooling)
+__pycache__/
+*.pyc
+
+# os / editor
+.DS_Store

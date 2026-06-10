@@ -1,0 +1,17 @@
+# Local-dev secrets for `wrangler dev` / `astro dev`. Copy to `.dev.vars`
+# (which is gitignored) and fill in. In production set these with
+# `wrangler secret put <NAME>` or in the Cloudflare dashboard.
+
+# Resend API key — https://resend.com/api-keys
+RESEND_API_KEY=
+
+# Verified Resend sender (after verifying dpsjjr.in in Resend). Until then,
+# leave blank to fall back to Resend's onboarding sender for testing.
+# MAIL_FROM="Dhilson Public School <noreply@dpsjjr.in>"
+
+# Cloudflare Turnstile secret key — https://dash.cloudflare.com/?to=/:account/turnstile
+# Test key "always passes": 1x0000000000000000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Public Turnstile site key (exposed in the page). Test key: 1x00000000000000000000AA
+PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA

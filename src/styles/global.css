@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------ *
+ * Design tokens — palette and type extracted from the original
+ * dpsjjr.in (Wix) theme, lightly cleaned up for contrast/consistency.
+ * ------------------------------------------------------------------ */
+@theme {
+  /* Brand cyan (original --color_18 .. _20) */
+  --color-brand: #50daea;
+  --color-brand-light: #88e7f2;
+  --color-brand-pale: #e1fafc;
+  --color-brand-dark: #2eb7c7;
+  --color-brand-deep: #117f8c;
+
+  /* Brand gold/yellow (original --color_27 .. _30) */
+  --color-gold: #ffd75c;
+  --color-gold-dark: #f5c636;
+  --color-gold-deep: #9c7a13;
+
+  /* Neutrals (original --color_15 / _6) */
+  --color-ink: #4d4d4d;
+  --color-muted: #727272;
+
+  /* Type — Comic Sans display (school's voice), Raleway sans, Open Sans body.
+     System Comic Sans is preferred; the self-hosted webfont is the fallback. */
+  --font-display: 'Comic Sans MS', 'Comic Sans', 'comic-sans-w01-regular', ui-rounded, cursive;
+  --font-sans: 'Raleway', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --font-body: 'Open Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+}
+
+/* Self-hosted display font (Raleway + Open Sans come from @fontsource). */
+@font-face {
+  font-family: 'comic-sans-w01-regular';
+  src: url('/fonts/comic-sans-w01-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ------------------------------------------------------------------ *
+ * Base
+ * ------------------------------------------------------------------ */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem; /* offset for the sticky header on anchor jumps */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Visible focus for keyboard users. */
+:where(a, button, input, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-brand-deep);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
